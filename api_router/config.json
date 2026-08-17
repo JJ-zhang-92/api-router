@@ -1,0 +1,116 @@
+{
+  "_comment": "api_router 配置。mode=router 走决策链；mode=legacy 直连各能力默认主 API（=今天的行为，最差情况备份）。成本单位为 元/百万tokens（估计值，仅用于路由排序）。新增 API：在对应 ability 的 providers 数组加一行即可，零代码。",
+  "audit": {"enabled": false, "log": "~/.local/share/opencode/api_router_audit.jsonl"},
+  "mode": "router",
+
+  "judge": {"auto_7b": true, "timeout_s": 45},
+  "embed_router": {"enabled": false, "threshold": 0.62},
+
+  "abilities": {
+    "llm": {
+      "legacy_default": "deepseek-flash",
+      "providers": [
+        {"id": "deepseek-pro",   "kind": "openai",  "base_url": "https://api.deepseek.com/v1",      "model": "deepseek-v4-pro",  "key_env": "DEEPSEEK_API_KEY", "key_file": "~/.local/share/opencode/auth.json", "key_path": "deepseek.key", "priority": 1, "cost_in": 2.0,  "cost_out": 8.0,  "desc": "DeepSeek V4 Pro（主·质量）"},
+        {"id": "mimo-pro",       "kind": "openai",  "base_url": "https://platform.xiaomimimo.com/v1", "model": "mimo-v2.5-pro",     "key_env": "XIAOMI_MIMO_API_KEY", "priority": 2, "cost_in": 4.0, "cost_out": 16.0, "desc": "MiMo V2.5 Pro 1T（备·质量）"},
+        {"id": "deepseek-flash", "kind": "openai",  "base_url": "https://api.deepseek.com/v1",      "model": "deepseek-v4-flash", "key_env": "DEEPSEEK_API_KEY", "key_file": "~/.local/share/opencode/auth.json", "key_path": "deepseek.key", "priority": 3, "cost_in": 0.5,  "cost_out": 1.5,  "desc": "DeepSeek V4 Flash（成本）"},
+        {"id": "mimo",           "kind": "openai",  "base_url": "https://platform.xiaomimimo.com/v1", "model": "mimo-v2.5",         "key_env": "XIAOMI_MIMO_API_KEY", "priority": 4, "cost_in": 2.0, "cost_out": 6.0,  "desc": "MiMo V2.5 311B（多模态·成本备）"},
+        {"id": "qwen2.5:7b",     "kind": "ollama",  "base_url": "http://localhost:11434/v1",          "model": "qwen2.5:7b",        "priority": 5, "cost_in": 0.0,  "cost_out": 0.0,  "desc": "本地 Ollama（隐私/离线/免费）"}
+      ],
+      "routes": {
+        "quality":  ["deepseek-pro", "mimo-pro", "deepseek-flash"],
+        "cost":     ["deepseek-flash", "mimo", "qwen2.5:7b"],
+        "privacy":  ["qwen2.5:7b"],
+        "offline":  ["qwen2.5:7b"],
+        "default":  ["deepseek-flash", "deepseek-pro", "mimo-pro"]
+      }
+    },
+
+    "llm_session": {
+      "legacy_default": "session-default",
+      "providers": [
+        {"id": "session-default", "kind": "session", "priority": 1, "desc": "多轮纪律 loop（复用 llm 路由）"}
+      ],
+      "routes": {
+        "quality":  ["session-default"],
+        "cost":     ["session-default"],
+        "privacy":  ["session-default"],
+        "offline":  ["session-default"],
+        "default":  ["session-default"]
+      }
+    },
+
+    "vision": {
+      "legacy_default": "mimo",
+      "providers": [
+        {"id": "mimo",     "kind": "openai", "base_url": "https://platform.xiaomimimo.com/v1", "model": "mimo-v2.5",     "key_env": "XIAOMI_MIMO_API_KEY", "priority": 1, "cost_in": 2.0, "cost_out": 6.0,  "desc": "MiMo V2.5 多模态（主）"},
+        {"id": "mimo-pro", "kind": "openai", "base_url": "https://platform.xiaomimimo.com/v1", "model": "mimo-v2.5-pro", "key_env": "XIAOMI_MIMO_API_KEY", "priority": 2, "cost_in": 4.0, "cost_out": 16.0, "desc": "MiMo V2.5 Pro 多模态（备·质量）"}
+      ],
+      "routes": {
+        "quality":  ["mimo-pro", "mimo"],
+        "cost":     ["mimo"],
+        "privacy":  [],
+        "offline":  [],
+        "default":  ["mimo", "mimo-pro"]
+      }
+    },
+
+    "image": {
+      "legacy_default": "siliconflow",
+      "providers": [
+        {"id": "siliconflow", "kind": "script", "script": "genimage.py",        "priority": 1, "cost_in": 0.1,  "cost_out": 0, "desc": "SiliconFlow 文生图（¥0.10/张·主）"},
+        {"id": "comfyui",     "kind": "script", "script": "genimage_comfy.py",  "priority": 2, "cost_in": 0.0,  "cost_out": 0, "desc": "本地 ComfyUI SDXL（免费·隐私/离线）"}
+      ],
+      "routes": {
+        "quality":  ["siliconflow", "comfyui"],
+        "cost":     ["comfyui", "siliconflow"],
+        "privacy":  ["comfyui"],
+        "offline":  ["comfyui"],
+        "default":  ["siliconflow", "comfyui"]
+      }
+    },
+
+    "search": {
+      "legacy_default": "anysearch",
+      "providers": [
+        {"id": "anysearch", "kind": "anysearch_mcp", "url": "https://api.anysearch.com/mcp", "priority": 1, "cost_in": 0, "cost_out": 0, "desc": "Anysearch MCP（主）"},
+        {"id": "tavily",    "kind": "tavily",         "url": "https://api.tavily.com/search", "key_env": "TAVILY_API_KEY", "priority": 2, "cost_in": 0.01, "cost_out": 0, "desc": "Tavily（备）"},
+        {"id": "jina",      "kind": "jina",           "url": "https://r.jina.ai",             "priority": 3, "cost_in": 0, "cost_out": 0, "desc": "Jina Reader（末备）"}
+      ],
+      "routes": {
+        "quality":  ["anysearch", "tavily", "jina"],
+        "cost":     ["tavily", "anysearch", "jina"],
+        "privacy":  [],
+        "offline":  [],
+        "default":  ["anysearch", "tavily", "jina"]
+      }
+    },
+
+    "ocr": {
+      "legacy_default": "imgocr",
+      "providers": [
+        {"id": "imgocr", "kind": "imgocr", "script_dir": "", "pipeline": "pipeline.py", "priority": 1, "cost_in": 0, "cost_out": 0, "desc": "本地 OCR 流水线（需自行配置 script_dir，默认不可用）"}
+      ],
+      "routes": {
+        "quality":  ["imgocr"],
+        "cost":     ["imgocr"],
+        "privacy":  ["imgocr"],
+        "offline":  ["imgocr"],
+        "default":  ["imgocr"]
+      }
+    }
+  },
+
+  "rules": [
+    {"ability": "",   "match": ["专利", "投标", "法律意见", "定稿", "终稿", "正式", "对外发布", "要准", "重要", "评审", "答辩", "报价说明", "法律"], "route": "quality"},
+    {"ability": "",   "match": ["初稿", "草稿", "批量", "整理", "翻译", "汇总", "随便", "快速", "试试", "草拟", "初版"], "route": "cost"},
+    {"ability": "",   "match": ["身份证", "客户", "案件", "当事人", "敏感", "保密", "隐私", "内部", "合同"], "route": "privacy"},
+    {"ability": "",   "match": ["离线", "无网", "断网", "没有网络", "本地处理", "不上传"], "route": "offline"}
+  ],
+
+  "embed_intents": {
+    "quality": ["正式交付文档", "对外发布的内容", "需要高准确度", "关键任务"],
+    "cost":    ["随便写写", "粗略整理", "快速翻译", "批量处理"],
+    "privacy": ["客户隐私数据", "保密材料", "内部文件"],
+    "offline": ["断网环境", "本地处理", "不上传任何数据"]
+  }
+}

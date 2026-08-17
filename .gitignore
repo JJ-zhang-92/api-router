@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 凭据与本地配置
+.env
+*.env
+.credentials.yaml
+auth.json
+config.local.json
+*.secret.json
+
+# 测试产物与日志
+*.log
+tmp/
+temp/
+
+# 构建
+dist/
+build/
+*.egg-info/
