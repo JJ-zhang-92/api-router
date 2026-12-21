@@ -13,12 +13,12 @@
      # tool_calls/audit/steps/rate/cost/history/llm_provider: provider 透传扩展字段，缺失时为 None
 
 能力: llm / vision / image / search / ocr
-constraints（人工最优先）: force=provider_id | quality / privacy / offline / max_cost_cny
+constraints: privacy / offline / max_cost_cny=0 优先于 force=provider_id
 """
 import json
 import os
 from . import strategy
-from .providers import build_provider
+from .providers import build_provider, SessionProvider
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CONFIG_PATH = os.path.join(_HERE, "config.json")
@@ -43,17 +43,17 @@ def reload_config():
 def _summarize(ability, payload):
     if ability == "llm":
         msgs = payload.get("messages") or []
-        return " ".join(str(m.get("content", "")) for m in msgs)[:300]
+        return " ".join(str(m.get("content", "")) for m in msgs)
     if ability == "llm_session":
         sys_s = payload.get("system") or ""
         msgs = payload.get("messages") or []
-        return (str(sys_s) + " " + " ".join(str(m.get("content", "")) for m in msgs))[:300]
+        return str(sys_s) + " " + " ".join(str(m.get("content", "")) for m in msgs)
     if ability == "vision":
-        return str(payload.get("question", ""))[:300]
+        return str(payload.get("question", ""))
     if ability == "image":
-        return str(payload.get("prompt", ""))[:300]
+        return str(payload.get("prompt", ""))
     if ability == "search":
-        return str(payload.get("query", ""))[:300]
+        return str(payload.get("query", ""))
     if ability == "ocr":
         return str(payload.get("image_path", "")) + " " + str(payload.get("qa", ""))
     return str(payload)[:300]
@@ -75,12 +75,12 @@ def call(ability, payload, constraints=None):
     chain = decision["provider_chain"]
     if not chain:
         return {"ok": False, "data": None, "provider_used": None,
-                "fallback_chain": [], "error": "该路由无可用 provider（本地无此能力，请人工决策）",
+                "fallback_chain": [], "error": "该路由无可用 provider: " + decision["reason"],
                 "decision": decision, "tool_calls": None, "audit": None,
                 "steps": None, "rate": None, "cost": None,
                 "history": None, "llm_provider": None}
 
-    providers = {p["id"]: build_provider(p) for p in ab["providers"]}
+    providers = {p["id"]: build_provider(p) for p in ab["providers"] if p["id"] in chain}
     attempted = []
     last_result = None
     for pid in chain:
@@ -92,7 +92,10 @@ def call(ability, payload, constraints=None):
             attempted.append(pid + "(不可用)")
             continue
         attempted.append(pid)
-        result = p.run(payload)
+        if isinstance(p, SessionProvider) and decision["route"] in strategy._SAFE_ROUTES:
+            result = p.run(payload, local_route=decision["route"])
+        else:
+            result = p.run(payload)
         if result.get("ok"):
             return {"ok": True, "data": result["data"],
                     "provider_used": pid,

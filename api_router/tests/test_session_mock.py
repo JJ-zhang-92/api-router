@@ -82,6 +82,8 @@ class SessionEnv:
         self._patchers = [
             mock.patch("api_router.load_config", return_value=self.cfg),
             mock.patch.object(strategy_mod, "decide", side_effect=self._decide),
+            # call() imports the factory directly, while sessions use the module.
+            mock.patch("api_router.build_provider", side_effect=self._build),
             mock.patch.object(providers_mod, "build_provider", side_effect=self._build),
         ]
 

@@ -10,6 +10,21 @@ import re
 import sys
 import urllib.request
 import urllib.error
+from urllib.parse import urlsplit
+
+
+def is_loopback_url(url):
+    try:
+        parts = urlsplit(url)
+        return (parts.scheme in ("http", "https") and parts.username is None
+                and parts.hostname in ("localhost", "127.0.0.1", "::1"))
+    except (ValueError, TypeError):
+        return False
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 def _load_key_from_yaml(path, key_path):
@@ -92,7 +107,13 @@ def http_json(url, body=None, headers=None, timeout=60, method=None):
         hdrs.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        # Local model requests must never follow redirects or inherit a system proxy.
+        open_url = urllib.request.urlopen
+        if is_loopback_url(url):
+            open_url = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}), _NoRedirect()
+            ).open
+        with open_url(req, timeout=timeout) as resp:
             raw = resp.read()
             try:
                 return resp.status, json.loads(raw.decode("utf-8", "replace"))

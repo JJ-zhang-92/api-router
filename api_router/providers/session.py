@@ -77,7 +77,7 @@ class SessionProvider(Provider):
                 "llm_provider": llm_provider,
                 "usage": {"cost_cny": cost, "tokens": 0}}
 
-    def run(self, payload):
+    def run(self, payload, *, local_route=None):
         from .. import load_config, strategy, audit  # 局部导入避免循环依赖
         from . import build_provider
         from .llm import _estimate_tokens
@@ -104,13 +104,16 @@ class SessionProvider(Provider):
         history = [{"role": "system", "content": system}] + list(msgs)
 
         # c) 首轮决策一次 → provider 固定（复用 llm 路由）
-        summary = (system + " " + " ".join(str(m.get("content", "")) for m in msgs))[:300]
+        summary = system + " " + " ".join(str(m.get("content", "")) for m in msgs)
         cfg = load_config()
-        decision = strategy.decide("llm", summary, None, cfg)
+        # Only inherit the local policy. Outer force refers to the session adapter.
+        constraints = {local_route: True} if local_route else None
+        decision = strategy.decide("llm", summary, constraints, cfg)
         chain = decision["provider_chain"]
         if not chain:
             return self._finish(False, None, 0, 0.0, history, decision, "llm 路由无可用 provider")
-        pool = {p["id"]: build_provider(p) for p in cfg["abilities"]["llm"]["providers"]}
+        pool = {p["id"]: build_provider(p) for p in cfg["abilities"]["llm"]["providers"]
+                if p["id"] in chain}
         chain_providers = [pool[pid] for pid in chain if pid in pool]
         fixed = next((p for p in chain_providers if p.is_available()), None)
         if fixed is None:
