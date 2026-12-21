@@ -92,4 +92,4 @@ config.json `audit` 段开启后，每笔 LLM / llm_session 调用追加一行 J
 
 ## 许可
 
-MIT License，见 [LICENSE](LICENSE)。
+[MITNC-1.0（MIT + NO CLAUDE）](LICENSE)。

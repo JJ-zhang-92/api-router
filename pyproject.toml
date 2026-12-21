@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,11 +8,11 @@ version = "2.0.0"
 description = "统一 API 路由调度层：按成本/质量/隐私/离线四档自动路由 LLM、生图、搜索、OCR，主失败自动 fallback"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 authors = [{ name = "JJ-zhang-92" }]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
 ]
 
